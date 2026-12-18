@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horse Japan 代理店登録</title>
+<meta property="og:title" content="Horse Japan 代理店登録">
+<meta property="og:description" content="Horse Japan の代理店登録はこちらから">
+<meta name="robots" content="noindex">
+<!--
+  Horse Japan 代理店登録の入口。本番画面（GAS・s.mk2project のデプロイ MK2/gas/register の ?p=hj）をこのページの中に埋め込んで出す。
+  script.google.com を直接開くと、スマホでGoogleアカウントを複数ログインしている人は「現在、ファイルを開くことができません」になるため（2026-12-18）。
+  ?k=（途中から再開）などはそのまま引き継ぐ。
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #f5f7fb; }
+  iframe { display: block; border: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<iframe id="app" title="Horse Japan 代理店登録" allow="clipboard-write"></iframe>
+<noscript><p style="padding:20px">JavaScript を有効にしてください。</p></noscript>
+<script>
+  var DEST = 'https://script.google.com/macros/s/AKfycbxIxcufFJ8Wlc8UFHejc6pNgj_2ohTxM456Dm4vxkti7CVVn8xVpWjkJURBV6QKsA0D/exec';
+  var q = location.search ? '&' + location.search.slice(1) : '';
+  document.getElementById('app').src = DEST + '?p=hj' + q + location.hash;
+</script>
+</body>
+</html>
