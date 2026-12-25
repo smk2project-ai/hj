@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#14213d">
 <meta name="robots" content="noindex">
-<title>Horse Japan 組織管理</title>
+<title>Horse Japan 代理店管理ページ</title>
 <!--
   ホースジャパンの組織管理（代理店向け）2026-12-25
   【HJ🐴】代理店サポートのリッチメニュー・不備のLINEのリンクから LIFF で開く。LINE ID で本人を確かめ、組織・お客様・足りない書類を見せ、書類を出せる。
@@ -22,6 +22,10 @@
   header{background:var(--navy);color:#fff;padding:14px 16px 10px}
   header h1{margin:0;font-size:17px;letter-spacing:.04em;color:var(--gold)}
   header .who{font-size:13px;margin-top:2px;opacity:.95}
+  header .views{display:flex;gap:6px;margin-top:8px}
+  header .views button{border:1px solid var(--gold);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:13px}
+  header .views button[aria-pressed="true"]{background:var(--gold);color:var(--navy);font-weight:700}
+  .cus .anon b{color:var(--muted);font-weight:600}
   header select{margin-top:6px;font-size:16px;padding:3px 8px;border-radius:6px;border:1px solid var(--gold);background:#0e1830;color:#fff}
   .tabs{display:flex;background:var(--navy);border-top:1px solid #243458;position:sticky;top:0;z-index:5}
   .tabs button{flex:1 1 0;padding:10px 0;border:0;background:none;color:#b8c2d6;font:inherit;font-weight:600;border-bottom:3px solid transparent}
@@ -75,8 +79,12 @@
 <body>
 <div class="sample" id="sampleBar" hidden>見本データで表示中（送っても保存されません）</div>
 <header>
-  <h1>Horse Japan 組織管理</h1>
+  <h1>Horse Japan 代理店管理ページ</h1>
   <div class="who" id="who"></div>
+  <div class="views" id="viewSel" hidden>
+    <button type="button" data-v="self" aria-pressed="true">自分の組織</button>
+    <button type="button" data-v="all" aria-pressed="false">会社全体</button>
+  </div>
   <select id="codeSel" hidden aria-label="代理店コードの切り替え"></select>
 </header>
 <nav class="tabs" id="tabs" hidden>
@@ -91,7 +99,7 @@
   <section id="orgView" hidden>
     <div class="card">
       <h2>組織</h2>
-      <p class="muted">あなたと、あなたより下の代理店です。▸ を押すと下の代理店が開きます。灰色は登録の手続き中の方です。</p>
+      <p class="muted" id="orgNote">あなたと、あなたより下の代理店です。▸ を押すと下の代理店が開きます。灰色は登録の手続き中の方です。</p>
       <ul class="tree" id="tree"></ul>
       <p class="muted" id="asOf"></p>
     </div>
@@ -104,7 +112,7 @@
         <button type="button" data-v="mine" aria-pressed="true">あなたが担当</button>
         <button type="button" data-v="all" aria-pressed="false">組織全体</button>
       </div>
-      <p class="muted">申込みが新しい順です。名前を押すと詳しく出ます。</p>
+      <p class="muted" id="cusNote">申込みが新しい順です。名前を押すと詳しく出ます。あなたが案内人か担当でないお客様は、お名前の代わりに「〇〇さんの顧客1」と出ます。</p>
       <ul class="cus" id="cusList"></ul>
     </div>
   </section>
@@ -126,6 +134,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var session = '', D = null, currentTab = 'org', openApp = (location.search.match(/[?&]a=(BMA-\d+)/) || [])[1] || '';
   var cus = { scope: 'mine', open: '' };
+  var view = 'self';   // 会社用の人だけ：self（自分の組織）／all（会社全体）
   var picked = {};   // 書類の key → [{name,type,b64}]
 
   function show(id) { ['loading', 'error', 'orgView', 'cusView', 'docView'].forEach(function (x) { $(x).hidden = x !== id; }); }
@@ -142,9 +151,18 @@
   /* ---------- 組織 ---------- */
   function render(data) {
     D = data;
-    $('who').textContent = data.me + '　' + data.name + ' さん';
+    view = data.view || 'self';
+    var all = view === 'all';
+    $('who').textContent = all ? '会社全体' + (data.me ? '（' + data.me + '　' + data.name + ' さん）' : '') : data.me + '　' + data.name + ' さん';
+    $('viewSel').hidden = !(data.admin && data.me);
+    Array.prototype.forEach.call($('viewSel').children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === view); });
+    $('orgNote').textContent = all ? '会社から下の、すべての代理店です。▸ を押すと下の代理店が開きます。灰色は登録の手続き中の方です。'
+      : 'あなたと、あなたより下の代理店です。▸ を押すと下の代理店が開きます。灰色は登録の手続き中の方です。';
+    $('cusNote').textContent = all ? '申込みが新しい順です。名前を押すと詳しく出ます（会社全体では、すべてのお客様のお名前が出ます）。'
+      : '申込みが新しい順です。名前を押すと詳しく出ます。あなたが案内人か担当でないお客様は、お名前の代わりに「〇〇さんの顧客1」と出ます。';
+    if (all && !data.me) cus.scope = 'all';
     var sel = $('codeSel');
-    sel.hidden = data.codes.length < 2;
+    sel.hidden = all || data.codes.length < 2;
     sel.innerHTML = data.codes.map(function (c) { return '<option value="' + esc(c) + '"' + (c === data.me ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
     $('asOf').textContent = data.asOf ? data.asOf + ' 時点' : '';
     var kids = {};
@@ -174,9 +192,19 @@
     var ul = b.closest('li').querySelector(':scope > ul'), open = ul.hidden;
     ul.hidden = !open; b.textContent = open ? '▾' : '▸'; b.setAttribute('aria-expanded', open);
   });
+  function reload(code) {
+    show('loading');
+    call('hjOrgReload', [session, code, view]).then(function (r) { if (!r.ok) return fail(r.message); render(r.data); }).catch(function (e) { fail('読み込めませんでした。時間をおいて開き直してください。（' + e.message + '）'); });
+  }
+  $('viewSel').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b || b.dataset.v === view) return;
+    view = b.dataset.v; cus.open = ''; cus.scope = view === 'all' ? 'all' : 'mine';
+    reload(D.me);
+  });
   $('codeSel').addEventListener('change', function () {
     show('loading');
-    call('hjOrgReload', [session, this.value]).then(function (r) { if (!r.ok) return fail(r.message); render(r.data); }).catch(function (e) { fail('読み込めませんでした。時間をおいて開き直してください。（' + e.message + '）'); });
+    call('hjOrgReload', [session, this.value, view]).then(function (r) { if (!r.ok) return fail(r.message); render(r.data); }).catch(function (e) { fail('読み込めませんでした。時間をおいて開き直してください。（' + e.message + '）'); });
   });
 
   /* ---------- お客様 ---------- */
@@ -188,6 +216,7 @@
     var list = D.customers.filter(function (c) { return cus.scope === 'all' || c.mine; });
     if (!list.length) { $('cusList').innerHTML = '<li class="center">まだお客様がいません。</li>'; return; }
     $('cusList').innerHTML = list.map(function (c) {
+      if (c.anon) return '<li><div class="hd anon"><div class="nm"><b>' + esc(c.name) + '</b><span>' + (c.applied ? esc(c.applied) + '　' : '') + '担当 ' + esc(c.agentName || '-') + '</span></div>' + stageBadge(c.stage) + '</div></li>';
       var lack = c.docs.filter(function (x) { return x.st !== '確認済み'; }).length;
       var li = '<li><button type="button" class="hd" data-k="' + esc(c.key) + '"><div class="nm"><b>' + esc(who(c)) + '</b><span>' +
         esc(c.app || '申込み前') + (c.applied ? '　' + esc(c.applied) : '') + (c.mine ? '' : '　担当 ' + esc(c.agentName)) + (lack ? '　足りない書類 ' + lack : '') + '</span></div>' + stageBadge(c.stage) + '</button>';
@@ -195,6 +224,7 @@
         li += '<dl class="kv"><dt>受付番号</dt><dd>' + esc(c.app || '-') + '</dd><dt>申込日</dt><dd>' + esc(c.applied || '-') + '</dd>' +
           '<dt>進み具合</dt><dd>' + esc((STAGE[c.stage] || [c.stage])[0]) + (c.review ? '（' + esc(c.review) + '）' : '') + '</dd>' +
           '<dt>サポート担当者</dt><dd>' + esc(c.agentName) + '（' + esc(c.agent) + '）</dd>' +
+          (c.guideName ? '<dt>案内人</dt><dd>' + esc(c.guideName) + (c.guide ? '（' + esc(c.guide) + '）' : '') + '</dd>' : '') +
           (c.next ? '<dt>次の決済日</dt><dd>' + esc(c.next) + '</dd>' : '') +
           '<dt>書類</dt><dd>' + (c.docs.length ? c.docs.map(function (x) { return esc(x.label) + '：' + esc(x.st || 'まだ'); }).join('<br>') : 'そろっています') +
           (c.mine && c.docs.length ? '<br><a href="#" class="go" data-app="' + esc(c.app) + '">書類を出す ›</a>' : '') + '</dd></dl>';
@@ -312,7 +342,7 @@
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
       var t = liff.getIDToken();
       if (!t) return fail('LINEの確認ができませんでした。画面を閉じて、もう一度開いてください。');
-      return call('hjOrgLogin', [t, '']).then(done);
+      return call('hjOrgLogin', [t, '', view]).then(done);
     }).catch(function (e) { fail('開けませんでした。時間をおいて開き直してください。（' + e.message + '）'); });
   }
   function done(r) {
@@ -333,9 +363,17 @@
           docs: [{ label: '⑤設計書（署名済み）', why: '後日ご提出', note: '', st: '' }, { label: '健康診断書', why: '医師に依頼', note: '', st: '確認待ち', at: '2026/12/25 10:12' },
             { label: '住所確認書類', why: 'まだ', note: '', st: '差し戻し', reason: '住所が読めません。明るい所で撮り直してください。' }] },
         { key: 'BC-0011', name: 'ABC株式会社', corp: true, insured: '鈴木 一郎', stage: 'BMI提出', review: 'BMI審査中', app: 'BMA-0031', applied: '2026/12/20', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, docs: [] },
-        { key: 'BC-0012', name: '佐藤 健', corp: false, stage: '成立', review: '承認', app: 'BMA-0025', applied: '2026/12/10', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
-        { key: 'BC-0013', name: '高橋 美咲', corp: false, stage: '計画', review: '', app: '', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }],
+        { key: 'X2', anon: true, name: '見本 次郎さんの顧客1', stage: '成立', applied: '2026/12', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
+        { key: 'X3', anon: true, name: '見本 三郎さんの顧客1', stage: '計画', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }],
+      admin: true, view: 'self',
     };
+    if ((fn === 'hjOrgReload' || fn === 'hjOrgLogin') && args[2] === 'all') {
+      return { ok: true, token: 'sample', data: { me: S.me, name: S.name, codes: S.codes, asOf: S.asOf, admin: true, view: 'all',
+        agents: [{ code: 'HJ-00-000', name: 'Horse Japan（会社）', parent: '', live: true }].concat(S.agents.map(function (a) { return { code: a.code, name: a.name, parent: a.parent || 'HJ-00-000', live: a.live, state: a.state }; })),
+        customers: S.customers.slice(0, 2).concat([
+          { key: 'BC-0012', name: '佐藤 健', corp: false, stage: '成立', review: '承認', app: 'BMA-0025', applied: '2026/12/10', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
+          { key: 'BC-0013', name: '高橋 美咲', corp: false, stage: '計画', review: '', app: '', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }]) } };
+    }
     if (fn === 'hjOrgUpload') {
       var c = S.customers.filter(function (x) { return x.app === args[2]; })[0];
       var d = c.docs.filter(function (x) { return x.label === args[3]; })[0];
