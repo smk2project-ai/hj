@@ -225,7 +225,8 @@
 
   /* ---------- お客様 ---------- */
   var STAGE = { 'LINE登録': ['LINE登録', 'b-gray'], '計画': ['分割計画', 'b-gray'], '計画（停止）': ['分割計画（停止）', 'b-gray'], '申込受付': ['申込受付', 'b-wait'], 'BMI提出': ['保険会社に提出', 'b-wait'], '成立': ['成立', 'b-ok'] };
-  function stageBadge(s) { var x = STAGE[s] || [s || '-', 'b-gray']; return '<span class="badge ' + x[1] + '">' + esc(x[0]) + '</span>'; }
+  var STAGE_C = { '①': 'b-gray', '②': 'b-gray', '③': 'b-ng', '④': 'b-wait', '⑤': 'b-wait', '⑥': 'b-ok' };   // 12/26 管理表の段階は番号つき（gas/bmi_ledger Stage.gs）
+  function stageBadge(s) { var x = STAGE[s] || [s || '-', STAGE_C[String(s || '').charAt(0)] || 'b-gray']; return '<span class="badge ' + x[1] + '">' + esc(x[0]) + '</span>'; }
   function who(c) { return c.corp ? c.name + '（被保険者 ' + c.insured + ' 様）' : c.name + ' 様'; }
   /* 分割のお支払い（サーバーの PayStatus.gs） */
   function yen(n) { return Number(n || 0).toLocaleString('ja-JP') + '円'; }
@@ -273,7 +274,7 @@
   });
 
   /* ---------- 書類 ---------- */
-  function docCustomers() { return (D ? D.customers : []).filter(function (c) { return c.mine && c.app && (c.docs.length || c.stage === '申込受付' || c.stage === 'BMI提出'); }); }
+  function docCustomers() { return (D ? D.customers : []).filter(function (c) { return c.mine && c.app && (c.docs.length || /^(申込受付|BMI提出|[③④⑤])/.test(c.stage)); }); }
   var ST = { '': ['まだ', 'b-ng'], '確認待ち': ['確認待ち', 'b-wait'], '確認済み': ['確認済み', 'b-ok'], '差し戻し': ['差し戻し', 'b-ng'] };
   function renderDoc() {
     var list = docCustomers();
@@ -391,21 +392,21 @@
       agents: [{ code: 'HJ-02-001', name: '見本 太郎', parent: '', live: true }, { code: 'HJ-02-002', name: '見本 次郎', parent: 'HJ-02-001', live: true },
         { code: 'HJ-02-003', name: '見本 三郎', parent: 'HJ-02-002', live: true }, { code: 'HJ-02-006', name: '見本 四郎', parent: 'HJ-02-001', live: false, state: '手続き中' }],
       customers: [
-        { key: 'BC-0010', name: '山田 花子', corp: false, stage: '申込受付', review: '', app: 'BMA-0030', applied: '2026/12/24', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, next: '2027/01/27', addr: ['契約者の住所の確認書類（公共料金の領収書）：番地が違う可能性'], fubi: '12/26 10:00 受取人の情報',
+        { key: 'BC-0010', name: '山田 花子', corp: false, stage: '③ 申込あり・書類待ち', review: '', app: 'BMA-0030', applied: '2026/12/24', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, next: '2027/01/27', addr: ['契約者の住所の確認書類（公共料金の領収書）：番地が違う可能性'], fubi: '12/26 10:00 受取人の情報',
           pay: { how: '会費ペイ', total: 200000, paid: 50000, st: '決済できていません', cls: 'ng', done: 1, n: 4, rows: [{ kai: '1/4', date: '2026/11/27', amt: 50000, st: '済み', cls: 'ok' }, { kai: '2/4', date: '2026/12/24', amt: 50000, st: '決済できていません', cls: 'ng', why: 'カードの決済ができませんでした' }, { kai: '3/4', date: '2027/01/27', amt: 50000, st: '予定', cls: 'gray' }, { kai: '4/4', date: '2027/02/27', amt: 50000, st: '予定', cls: 'gray' }] },
           docs: [{ label: '⑤設計書（署名済み）', why: '後日ご提出', note: '', st: '' }, { label: '健康診断書', why: '医師に依頼', note: '', st: '確認待ち', at: '2026/12/25 10:12' },
             { label: '住所確認書類', why: 'まだ', note: '', st: '差し戻し', reason: '住所が読めません。明るい所で撮り直してください。' }] },
-        { key: 'BC-0011', name: 'ABC株式会社', corp: true, insured: '鈴木 一郎', stage: 'BMI提出', review: 'BMI審査中', app: 'BMA-0031', applied: '2026/12/20', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, docs: [], pay: { how: '会費ペイ', total: 240000, paid: 60000, st: '順調', cls: 'ok', done: 3, n: 12, rows: [{ kai: '1/12', date: '2026/10/27', amt: 20000, st: '済み', cls: 'ok' }] } },
-        { key: 'X2', anon: true, name: '見本 次郎さんの顧客1', stage: '成立', applied: '2026/12', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
-        { key: 'X3', anon: true, name: '見本 三郎さんの顧客1', stage: '計画', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }],
+        { key: 'BC-0011', name: 'ABC株式会社', corp: true, insured: '鈴木 一郎', stage: '⑤ BMI審査中', review: 'BMI審査中', app: 'BMA-0031', applied: '2026/12/20', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, docs: [], pay: { how: '会費ペイ', total: 240000, paid: 60000, st: '順調', cls: 'ok', done: 3, n: 12, rows: [{ kai: '1/12', date: '2026/10/27', amt: 20000, st: '済み', cls: 'ok' }] } },
+        { key: 'X2', anon: true, name: '見本 次郎さんの顧客1', stage: '⑥ 成立', applied: '2026/12', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
+        { key: 'X3', anon: true, name: '見本 三郎さんの顧客1', stage: '② 計画書あり・申込待ち', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }],
       admin: true, view: 'self',
     };
     if ((fn === 'hjOrgReload' || fn === 'hjOrgLogin') && args[2] === 'all') {
       return { ok: true, token: 'sample', data: { me: S.me, name: S.name, codes: S.codes, asOf: S.asOf, admin: true, view: 'all',
         agents: [{ code: 'HJ-00-000', name: 'Horse Japan（会社）', parent: '', live: true }].concat(S.agents.map(function (a) { return { code: a.code, name: a.name, parent: a.parent || 'HJ-00-000', live: a.live, state: a.state }; })),
         customers: S.customers.slice(0, 2).concat([
-          { key: 'BC-0012', name: '佐藤 健', corp: false, stage: '成立', review: '承認', app: 'BMA-0025', applied: '2026/12/10', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
-          { key: 'BC-0013', name: '高橋 美咲', corp: false, stage: '計画', review: '', app: '', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }]) } };
+          { key: 'BC-0012', name: '佐藤 健', corp: false, stage: '⑥ 成立', review: '承認', app: 'BMA-0025', applied: '2026/12/10', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
+          { key: 'BC-0013', name: '高橋 美咲', corp: false, stage: '② 計画書あり・申込待ち', review: '', app: '', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }]) } };
     }
     if (fn === 'hjOrgUpload') {
       var c = S.customers.filter(function (x) { return x.app === args[2]; })[0];
