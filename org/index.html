@@ -76,6 +76,7 @@
   .cus .nm .payl .badge{display:inline-block;font-size:12px;line-height:1.6;padding:1px 8px}
   .cus .nm .b-ok{color:var(--ok)} .cus .nm .b-ng{color:var(--ng)} .cus .nm .b-wait{color:var(--wait)}
   .c-ok{color:var(--ok)} .c-ng{color:var(--ng);font-weight:700} .c-wait{color:var(--wait)} .c-gray{color:var(--muted)}
+  .note{background:var(--waitbg);color:var(--wait);border-radius:8px;padding:8px 11px;font-size:13px;margin:8px 0}
   .pay-alert{background:var(--ngbg);color:var(--ng);border-radius:8px;padding:9px 12px;font-size:14px;margin:8px 0}
   ul.pays{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
   ul.pays li{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;border-top:1px solid var(--line);padding:4px 0}
@@ -142,6 +143,7 @@
   var SAMPLE = location.protocol === 'file:' || /[?&]sample\b/.test(location.search);
   var $ = function (id) { return document.getElementById(id); };
   var session = '', D = null, currentTab = 'org', openApp = (location.search.match(/[?&]a=(BMA-\d+)/) || [])[1] || '';
+  var openCus = (location.search.match(/[?&]c=(BMA-\d+)/) || [])[1] || '';   // 決済のLINEから：そのお客様を開く
   var cus = { scope: 'mine', open: '' };
   var view = 'self';   // 会社用の人だけ：self（自分の組織）／all（会社全体）
   var picked = {};   // 書類の key → [{name,type,b64}]
@@ -193,6 +195,11 @@
     $('docDot').hidden = !todo; $('docDot').textContent = todo;
     $('tabs').hidden = false;
     if (openApp) { currentTab = 'doc'; }
+    else if (openCus) {
+      var oc = data.customers.filter(function (c) { return !c.anon && c.app === openCus; })[0];
+      if (oc) { currentTab = 'cus'; cus.open = oc.key; if (!oc.mine) cus.scope = 'all'; }
+      openCus = '';
+    }
     tab(currentTab);
   }
   $('tree').addEventListener('click', function (e) {
@@ -228,6 +235,11 @@
     return '<dt>お支払い</dt><dd><b class="c-' + esc(p.cls) + '">' + esc(p.st) + '</b><br>' + yen(p.paid) + '／' + yen(p.total) + '（' + esc(p.how) + '）<ul class="pays">' +
       p.rows.map(function (r) { return '<li><span>' + esc(r.kai) + (/振込|頭金/.test(r.kai) ? '' : '回') + '　' + esc(r.date) + '</span><span>' + yen(r.amt) + '</span><span class="c-' + esc(r.cls) + '">' + esc(r.st) + '</span>' + (r.why ? '<em>' + esc(r.why) + '</em>' : '') + '</li>'; }).join('') + '</ul></dd>';
   }
+  /* 事務局からの連絡（不備）と、住所の照合で合わなかったもの */
+  function notes(c) {
+    return (c.addr && c.addr.length ? '<div class="note"><b>住所をご確認ください</b><br>書類の写真と入力した住所が合わない可能性があります（自動の読み取りです）。<br>' + c.addr.map(function (x) { return '・' + esc(x); }).join('<br>') + '</div>' : '') +
+      (c.fubi ? '<div class="note"><b>事務局からの連絡</b><br>' + esc(c.fubi) + '</div>' : '');
+  }
   function renderCus() {
     Array.prototype.forEach.call($('cusScope').children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === cus.scope); });
     var list = D.customers.filter(function (c) { return cus.scope === 'all' || c.mine; });
@@ -247,7 +259,7 @@
           (c.guideName ? '<dt>案内人</dt><dd>' + esc(c.guideName) + (c.guide ? '（' + esc(c.guide) + '）' : '') + '</dd>' : '') +
           (c.next ? '<dt>次の決済日</dt><dd>' + esc(c.next) + '</dd>' : '') + payDetail(c.pay) +
           '<dt>書類</dt><dd>' + (c.docs.length ? c.docs.map(function (x) { return esc(x.label) + '：' + esc(x.st || 'まだ'); }).join('<br>') : 'そろっています') +
-          (c.mine && c.docs.length ? '<br><a href="#" class="go" data-app="' + esc(c.app) + '">書類を出す ›</a>' : '') + '</dd></dl>';
+          (c.mine && c.docs.length ? '<br><a href="#" class="go" data-app="' + esc(c.app) + '">書類を出す ›</a>' : '') + '</dd></dl>' + notes(c);
       }
       return li + '</li>';
     }).join('');
@@ -269,7 +281,7 @@
     if (!list.length) { $('docList').innerHTML = '<p class="center">出す書類はありません。</p>'; return; }
     $('docList').innerHTML = list.map(function (c) {
       var rows = c.docs.map(function (x, i) { return docRow(c, x, c.app + '|' + i); }).join('');
-      return '<div class="card" style="padding:12px" id="app_' + esc(c.app) + '"><b>' + esc(who(c)) + '</b><div class="muted">' + esc(c.app) + '　' + esc(c.applied) + '</div>' +
+      return '<div class="card" style="padding:12px" id="app_' + esc(c.app) + '"><b>' + esc(who(c)) + '</b><div class="muted">' + esc(c.app) + '　' + esc(c.applied) + '</div>' + notes(c) +
         (rows || '<p class="muted">足りない書類はありません。</p>') +
         docRow(c, { label: '', other: true, st: 'new' }, c.app + '|other') + '</div>';
     }).join('');
@@ -379,7 +391,7 @@
       agents: [{ code: 'HJ-02-001', name: '見本 太郎', parent: '', live: true }, { code: 'HJ-02-002', name: '見本 次郎', parent: 'HJ-02-001', live: true },
         { code: 'HJ-02-003', name: '見本 三郎', parent: 'HJ-02-002', live: true }, { code: 'HJ-02-006', name: '見本 四郎', parent: 'HJ-02-001', live: false, state: '手続き中' }],
       customers: [
-        { key: 'BC-0010', name: '山田 花子', corp: false, stage: '申込受付', review: '', app: 'BMA-0030', applied: '2026/12/24', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, next: '2027/01/27',
+        { key: 'BC-0010', name: '山田 花子', corp: false, stage: '申込受付', review: '', app: 'BMA-0030', applied: '2026/12/24', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, next: '2027/01/27', addr: ['契約者の住所の確認書類（公共料金の領収書）：番地が違う可能性'], fubi: '12/26 10:00 受取人の情報',
           pay: { how: '会費ペイ', total: 200000, paid: 50000, st: '決済できていません', cls: 'ng', done: 1, n: 4, rows: [{ kai: '1/4', date: '2026/11/27', amt: 50000, st: '済み', cls: 'ok' }, { kai: '2/4', date: '2026/12/24', amt: 50000, st: '決済できていません', cls: 'ng', why: 'カードの決済ができませんでした' }, { kai: '3/4', date: '2027/01/27', amt: 50000, st: '予定', cls: 'gray' }, { kai: '4/4', date: '2027/02/27', amt: 50000, st: '予定', cls: 'gray' }] },
           docs: [{ label: '⑤設計書（署名済み）', why: '後日ご提出', note: '', st: '' }, { label: '健康診断書', why: '医師に依頼', note: '', st: '確認待ち', at: '2026/12/25 10:12' },
             { label: '住所確認書類', why: 'まだ', note: '', st: '差し戻し', reason: '住所が読めません。明るい所で撮り直してください。' }] },
