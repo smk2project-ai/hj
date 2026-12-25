@@ -72,6 +72,14 @@
   .center{text-align:center;padding:40px 16px;color:var(--muted)}
   .err{color:var(--ng);font-weight:600}
   .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;margin:0 auto 10px;animation:sp 1s linear infinite}
+  .cus .nm .payl{display:block;margin-top:3px}
+  .cus .nm .payl .badge{display:inline-block;font-size:12px;line-height:1.6;padding:1px 8px}
+  .cus .nm .b-ok{color:var(--ok)} .cus .nm .b-ng{color:var(--ng)} .cus .nm .b-wait{color:var(--wait)}
+  .c-ok{color:var(--ok)} .c-ng{color:var(--ng);font-weight:700} .c-wait{color:var(--wait)} .c-gray{color:var(--muted)}
+  .pay-alert{background:var(--ngbg);color:var(--ng);border-radius:8px;padding:9px 12px;font-size:14px;margin:8px 0}
+  ul.pays{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
+  ul.pays li{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;border-top:1px solid var(--line);padding:4px 0}
+  ul.pays em{flex-basis:100%;font-style:normal;color:var(--ng);font-size:12.5px}
   @keyframes sp{to{transform:rotate(360deg)}}
   .sample{background:#fff3d4;color:#8a5c00;font-size:12px;text-align:center;padding:4px}
 </style>
@@ -113,6 +121,7 @@
         <button type="button" data-v="all" aria-pressed="false">組織全体</button>
       </div>
       <p class="muted" id="cusNote">申込みが新しい順です。名前を押すと詳しく出ます。あなたが案内人か担当でないお客様は、お名前の代わりに「〇〇さんの顧客1」と出ます。</p>
+      <p class="pay-alert" id="payAlert" hidden></p>
       <ul class="cus" id="cusList"></ul>
     </div>
   </section>
@@ -211,21 +220,32 @@
   var STAGE = { 'LINE登録': ['LINE登録', 'b-gray'], '計画': ['分割計画', 'b-gray'], '計画（停止）': ['分割計画（停止）', 'b-gray'], '申込受付': ['申込受付', 'b-wait'], 'BMI提出': ['保険会社に提出', 'b-wait'], '成立': ['成立', 'b-ok'] };
   function stageBadge(s) { var x = STAGE[s] || [s || '-', 'b-gray']; return '<span class="badge ' + x[1] + '">' + esc(x[0]) + '</span>'; }
   function who(c) { return c.corp ? c.name + '（被保険者 ' + c.insured + ' 様）' : c.name + ' 様'; }
+  /* 分割のお支払い（サーバーの PayStatus.gs） */
+  function yen(n) { return Number(n || 0).toLocaleString('ja-JP') + '円'; }
+  function payLine(p) { return p ? '<span class="payl"><span class="badge b-' + esc(p.cls) + '">お支払い：' + esc(p.st) + '</span>' + (p.how === '銀行振込' ? '' : '　' + p.done + '／' + p.n + '回') + '</span>' : ''; }
+  function payDetail(p) {
+    if (!p) return '';
+    return '<dt>お支払い</dt><dd><b class="c-' + esc(p.cls) + '">' + esc(p.st) + '</b><br>' + yen(p.paid) + '／' + yen(p.total) + '（' + esc(p.how) + '）<ul class="pays">' +
+      p.rows.map(function (r) { return '<li><span>' + esc(r.kai) + (/振込|頭金/.test(r.kai) ? '' : '回') + '　' + esc(r.date) + '</span><span>' + yen(r.amt) + '</span><span class="c-' + esc(r.cls) + '">' + esc(r.st) + '</span>' + (r.why ? '<em>' + esc(r.why) + '</em>' : '') + '</li>'; }).join('') + '</ul></dd>';
+  }
   function renderCus() {
     Array.prototype.forEach.call($('cusScope').children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === cus.scope); });
     var list = D.customers.filter(function (c) { return cus.scope === 'all' || c.mine; });
+    var bad = list.filter(function (c) { return c.pay && c.pay.cls === 'ng'; });
+    $('payAlert').hidden = !bad.length;
+    $('payAlert').textContent = bad.length ? 'お支払いの決済ができていないお客様が' + bad.length + '人います：' + bad.map(who).join('、') : '';
     if (!list.length) { $('cusList').innerHTML = '<li class="center">まだお客様がいません。</li>'; return; }
     $('cusList').innerHTML = list.map(function (c) {
       if (c.anon) return '<li><div class="hd anon"><div class="nm"><b>' + esc(c.name) + '</b><span>' + (c.applied ? esc(c.applied) + '　' : '') + '担当 ' + esc(c.agentName || '-') + '</span></div>' + stageBadge(c.stage) + '</div></li>';
       var lack = c.docs.filter(function (x) { return x.st !== '確認済み'; }).length;
       var li = '<li><button type="button" class="hd" data-k="' + esc(c.key) + '"><div class="nm"><b>' + esc(who(c)) + '</b><span>' +
-        esc(c.app || '申込み前') + (c.applied ? '　' + esc(c.applied) : '') + (c.mine ? '' : '　担当 ' + esc(c.agentName)) + (lack ? '　足りない書類 ' + lack : '') + '</span></div>' + stageBadge(c.stage) + '</button>';
+        esc(c.app || '申込み前') + (c.applied ? '　' + esc(c.applied) : '') + (c.mine ? '' : '　担当 ' + esc(c.agentName)) + (lack ? '　足りない書類 ' + lack : '') + '</span>' + payLine(c.pay) + '</div>' + stageBadge(c.stage) + '</button>';
       if (cus.open === c.key) {
         li += '<dl class="kv"><dt>受付番号</dt><dd>' + esc(c.app || '-') + '</dd><dt>申込日</dt><dd>' + esc(c.applied || '-') + '</dd>' +
           '<dt>進み具合</dt><dd>' + esc((STAGE[c.stage] || [c.stage])[0]) + (c.review ? '（' + esc(c.review) + '）' : '') + '</dd>' +
           '<dt>サポート担当者</dt><dd>' + esc(c.agentName) + '（' + esc(c.agent) + '）</dd>' +
           (c.guideName ? '<dt>案内人</dt><dd>' + esc(c.guideName) + (c.guide ? '（' + esc(c.guide) + '）' : '') + '</dd>' : '') +
-          (c.next ? '<dt>次の決済日</dt><dd>' + esc(c.next) + '</dd>' : '') +
+          (c.next ? '<dt>次の決済日</dt><dd>' + esc(c.next) + '</dd>' : '') + payDetail(c.pay) +
           '<dt>書類</dt><dd>' + (c.docs.length ? c.docs.map(function (x) { return esc(x.label) + '：' + esc(x.st || 'まだ'); }).join('<br>') : 'そろっています') +
           (c.mine && c.docs.length ? '<br><a href="#" class="go" data-app="' + esc(c.app) + '">書類を出す ›</a>' : '') + '</dd></dl>';
       }
@@ -360,9 +380,10 @@
         { code: 'HJ-02-003', name: '見本 三郎', parent: 'HJ-02-002', live: true }, { code: 'HJ-02-006', name: '見本 四郎', parent: 'HJ-02-001', live: false, state: '手続き中' }],
       customers: [
         { key: 'BC-0010', name: '山田 花子', corp: false, stage: '申込受付', review: '', app: 'BMA-0030', applied: '2026/12/24', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, next: '2027/01/27',
+          pay: { how: '会費ペイ', total: 200000, paid: 50000, st: '決済できていません', cls: 'ng', done: 1, n: 4, rows: [{ kai: '1/4', date: '2026/11/27', amt: 50000, st: '済み', cls: 'ok' }, { kai: '2/4', date: '2026/12/24', amt: 50000, st: '決済できていません', cls: 'ng', why: 'カードの決済ができませんでした' }, { kai: '3/4', date: '2027/01/27', amt: 50000, st: '予定', cls: 'gray' }, { kai: '4/4', date: '2027/02/27', amt: 50000, st: '予定', cls: 'gray' }] },
           docs: [{ label: '⑤設計書（署名済み）', why: '後日ご提出', note: '', st: '' }, { label: '健康診断書', why: '医師に依頼', note: '', st: '確認待ち', at: '2026/12/25 10:12' },
             { label: '住所確認書類', why: 'まだ', note: '', st: '差し戻し', reason: '住所が読めません。明るい所で撮り直してください。' }] },
-        { key: 'BC-0011', name: 'ABC株式会社', corp: true, insured: '鈴木 一郎', stage: 'BMI提出', review: 'BMI審査中', app: 'BMA-0031', applied: '2026/12/20', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, docs: [] },
+        { key: 'BC-0011', name: 'ABC株式会社', corp: true, insured: '鈴木 一郎', stage: 'BMI提出', review: 'BMI審査中', app: 'BMA-0031', applied: '2026/12/20', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, docs: [], pay: { how: '会費ペイ', total: 240000, paid: 60000, st: '順調', cls: 'ok', done: 3, n: 12, rows: [{ kai: '1/12', date: '2026/10/27', amt: 20000, st: '済み', cls: 'ok' }] } },
         { key: 'X2', anon: true, name: '見本 次郎さんの顧客1', stage: '成立', applied: '2026/12', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
         { key: 'X3', anon: true, name: '見本 三郎さんの顧客1', stage: '計画', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }],
       admin: true, view: 'self',
