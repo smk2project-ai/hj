@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#14213d">
+<meta name="robots" content="noindex">
+<title>Horse Japan 組織管理</title>
+<!--
+  ホースジャパンの組織管理（代理店向け）2026-12-25
+  【HJ🐴】代理店サポートのリッチメニュー・不備のLINEのリンクから LIFF で開く。LINE ID で本人を確かめ、組織・お客様・足りない書類を見せ、書類を出せる。
+  サーバー：MK2/gas/bmi_apply/HjOrg.gs（申込サイトと同じ GAS の doPost。hjOrgLogin / hjOrgReload / hjOrgUpload）
+  file:// か ?sample で開くと見本データで動く（送らない）。?a=BMA-0021 で、その申込の書類を開く。
+-->
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{ --bg:#f4f6fa; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e2e7ef; --navy:#14213d; --gold:#c9a24a; --soft:#eef3fb;
+    --ok:#137333; --okbg:#e6f4ea; --wait:#9a560b; --waitbg:#fdf1e3; --ng:#b3261e; --ngbg:#fce8e6; }
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  html{overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+  header{background:var(--navy);color:#fff;padding:14px 16px 10px}
+  header h1{margin:0;font-size:17px;letter-spacing:.04em;color:var(--gold)}
+  header .who{font-size:13px;margin-top:2px;opacity:.95}
+  header select{margin-top:6px;font-size:16px;padding:3px 8px;border-radius:6px;border:1px solid var(--gold);background:#0e1830;color:#fff}
+  .tabs{display:flex;background:var(--navy);border-top:1px solid #243458;position:sticky;top:0;z-index:5}
+  .tabs button{flex:1 1 0;padding:10px 0;border:0;background:none;color:#b8c2d6;font:inherit;font-weight:600;border-bottom:3px solid transparent}
+  .tabs button[aria-selected="true"]{color:var(--gold);border-bottom-color:var(--gold)}
+  .tabs .dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--ng);color:#fff;font-size:11px;line-height:18px}
+  main{max-width:720px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+  h2{font-size:15px;margin:0 0 6px}
+  .muted{color:var(--muted);font-size:12.5px}
+  .tree{list-style:none;margin:0;padding:0}
+  .tree ul{list-style:none;margin:0;padding-left:14px;border-left:1px dashed var(--line);margin-left:9px}
+  .row{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #eef1f6;min-width:0}
+  .tg{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:12px;line-height:20px;text-align:center;color:var(--muted);padding:0}
+  .tg.empty{visibility:hidden}
+  .nm{flex:1 1 auto;min-width:0}
+  .nm b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nm span{font-size:11.5px;color:var(--muted)}
+  .off .nm b{color:#9aa3b2}
+  .badge{flex:none;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 8px;white-space:nowrap}
+  .b-ok{background:var(--okbg);color:var(--ok)} .b-wait{background:var(--waitbg);color:var(--wait)} .b-ng{background:var(--ngbg);color:var(--ng)} .b-gray{background:#eef1f6;color:#556}
+  .seg{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;color:var(--ink)}
+  .seg button[aria-pressed="true"]{background:var(--navy);color:var(--gold);border-color:var(--navy)}
+  .cus{list-style:none;margin:0;padding:0}
+  .cus>li{border-bottom:1px solid #eef1f6}
+  .cus .hd{width:100%;display:flex;gap:8px;align-items:center;padding:10px 2px;border:0;background:none;font:inherit;color:inherit;text-align:left}
+  .cus .hd .nm b{white-space:normal}
+  dl.kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:3px 10px;margin:0 2px 12px;padding:10px 12px;background:var(--soft);border-radius:8px;font-size:13.5px}
+  dl.kv dt{color:var(--muted)} dl.kv dd{margin:0}
+  .doc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+  .doc .top{display:flex;gap:8px;align-items:flex-start}
+  .doc .top b{flex:1 1 auto;min-width:0;font-weight:600;overflow-wrap:anywhere}
+  .card,.doc{min-width:0;overflow-wrap:anywhere}
+  .doc .why{font-size:12.5px;color:var(--muted)}
+  .doc .reason{font-size:13px;color:var(--ng);margin-top:4px}
+  .pick{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-block;border:1px solid var(--navy);border-radius:8px;padding:7px 14px;color:var(--navy);text-decoration:none;font:inherit;font-weight:600;background:#fff}
+  .btn.main{background:var(--navy);color:#fff}
+  .btn:disabled{opacity:.5}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .thumbs span{font-size:12px;background:#eef1f6;border-radius:6px;padding:2px 8px}
+  .msg{margin-top:6px;font-size:13px} .msg.ok{color:var(--ok)} .msg.ng{color:var(--ng)}
+  input[type=text]{width:100%;font-size:16px;padding:7px 9px;border:1px solid #c5ccd8;border-radius:8px}
+  .center{text-align:center;padding:40px 16px;color:var(--muted)}
+  .err{color:var(--ng);font-weight:600}
+  .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;margin:0 auto 10px;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .sample{background:#fff3d4;color:#8a5c00;font-size:12px;text-align:center;padding:4px}
+</style>
+</head>
+<body>
+<div class="sample" id="sampleBar" hidden>見本データで表示中（送っても保存されません）</div>
+<header>
+  <h1>Horse Japan 組織管理</h1>
+  <div class="who" id="who"></div>
+  <select id="codeSel" hidden aria-label="代理店コードの切り替え"></select>
+</header>
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" data-tab="org" aria-selected="true">組織</button>
+  <button type="button" data-tab="cus" aria-selected="false">お客様</button>
+  <button type="button" data-tab="doc" aria-selected="false">書類<span class="dot" id="docDot" hidden></span></button>
+</nav>
+<main>
+  <div id="loading" class="center"><div class="spin"></div>読み込み中…</div>
+  <div id="error" class="center" hidden><p class="err" id="errText"></p><a class="btn" href="https://line.me/R/ti/p/@568mdkso">代理店サポートを開く</a></div>
+
+  <section id="orgView" hidden>
+    <div class="card">
+      <h2>組織</h2>
+      <p class="muted">あなたと、あなたより下の代理店です。▸ を押すと下の代理店が開きます。灰色は登録の手続き中の方です。</p>
+      <ul class="tree" id="tree"></ul>
+      <p class="muted" id="asOf"></p>
+    </div>
+  </section>
+
+  <section id="cusView" hidden>
+    <div class="card">
+      <h2>お客様</h2>
+      <div class="seg" id="cusScope">
+        <button type="button" data-v="mine" aria-pressed="true">あなたが担当</button>
+        <button type="button" data-v="all" aria-pressed="false">組織全体</button>
+      </div>
+      <p class="muted">申込みが新しい順です。名前を押すと詳しく出ます。</p>
+      <ul class="cus" id="cusList"></ul>
+    </div>
+  </section>
+
+  <section id="docView" hidden>
+    <div class="card">
+      <h2>書類を出す</h2>
+      <p class="muted">あなたがサポート担当者のお申込みで、まだそろっていない書類です。写真かPDFを選んで「この書類を送る」を押してください。事務局が確認すると「確認済み」になります。</p>
+    </div>
+    <div id="docList"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var LIFF_ID = '2013433267-uciVrvOf';   // LIFF「Horse Japan 組織管理」の ID（作成後に入れる）
+  var API = 'https://script.google.com/macros/s/AKfycbxVABxtxQ7Q4zS-3v1Ehe3kLFRZcytiKuAqzcog4C7KOmOcoYBzUtDhYeLRxO6eFi_8hQ/exec';       // 申込サイトの GAS の /exec（組織管理用のデプロイ。作成後に入れる）
+  var SAMPLE = location.protocol === 'file:' || /[?&]sample\b/.test(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var session = '', D = null, currentTab = 'org', openApp = (location.search.match(/[?&]a=(BMA-\d+)/) || [])[1] || '';
+  var cus = { scope: 'mine', open: '' };
+  var picked = {};   // 書類の key → [{name,type,b64}]
+
+  function show(id) { ['loading', 'error', 'orgView', 'cusView', 'docView'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function fail(msg) { $('errText').textContent = msg; $('tabs').hidden = true; show('error'); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function call(fn, args) {
+    if (SAMPLE) return new Promise(function (ok) { setTimeout(function () { ok(sample(fn, args)); }, 300); });
+    return fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'エラー'); return j.result; });
+  }
+
+  /* ---------- 組織 ---------- */
+  function render(data) {
+    D = data;
+    $('who').textContent = data.me + '　' + data.name + ' さん';
+    var sel = $('codeSel');
+    sel.hidden = data.codes.length < 2;
+    sel.innerHTML = data.codes.map(function (c) { return '<option value="' + esc(c) + '"' + (c === data.me ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+    $('asOf').textContent = data.asOf ? data.asOf + ' 時点' : '';
+    var kids = {};
+    data.agents.forEach(function (a) { if (a.parent) (kids[a.parent] = kids[a.parent] || []).push(a); });
+    var nCus = {};
+    data.customers.forEach(function (c) { nCus[c.agent] = (nCus[c.agent] || 0) + 1; });
+    function countAll(code) { var n = 0; (kids[code] || []).forEach(function (k) { n += 1 + countAll(k.code); }); return n; }
+    function node(a, depth) {
+      var ch = kids[a.code] || [], open = depth < 1;
+      var li = '<li><div class="row' + (a.live ? '' : ' off') + '">' +
+        '<button type="button" class="tg' + (ch.length ? '' : ' empty') + '" aria-expanded="' + open + '">' + (open ? '▾' : '▸') + '</button>' +
+        '<div class="nm"><b>' + esc(a.name) + '</b><span>' + esc(a.code) + (ch.length ? '　下に' + countAll(a.code) + '人' : '') + (nCus[a.code] ? '　担当のお客様 ' + nCus[a.code] + '人' : '') + '</span></div>' +
+        (a.live ? '' : '<span class="badge b-gray">' + esc(a.state || '手続き中') + '</span>') + '</div>';
+      if (ch.length) li += '<ul' + (open ? '' : ' hidden') + '>' + ch.map(function (k) { return node(k, depth + 1); }).join('') + '</ul>';
+      return li + '</li>';
+    }
+    $('tree').innerHTML = node(data.agents[0], 0);
+    var todo = docCustomers().reduce(function (n, c) { return n + c.docs.filter(function (x) { return !x.st || x.st === '差し戻し'; }).length; }, 0);
+    $('docDot').hidden = !todo; $('docDot').textContent = todo;
+    $('tabs').hidden = false;
+    if (openApp) { currentTab = 'doc'; }
+    tab(currentTab);
+  }
+  $('tree').addEventListener('click', function (e) {
+    var b = e.target.closest('.tg');
+    if (!b || b.classList.contains('empty')) return;
+    var ul = b.closest('li').querySelector(':scope > ul'), open = ul.hidden;
+    ul.hidden = !open; b.textContent = open ? '▾' : '▸'; b.setAttribute('aria-expanded', open);
+  });
+  $('codeSel').addEventListener('change', function () {
+    show('loading');
+    call('hjOrgReload', [session, this.value]).then(function (r) { if (!r.ok) return fail(r.message); render(r.data); }).catch(function (e) { fail('読み込めませんでした。時間をおいて開き直してください。（' + e.message + '）'); });
+  });
+
+  /* ---------- お客様 ---------- */
+  var STAGE = { 'LINE登録': ['LINE登録', 'b-gray'], '計画': ['分割計画', 'b-gray'], '計画（停止）': ['分割計画（停止）', 'b-gray'], '申込受付': ['申込受付', 'b-wait'], 'BMI提出': ['保険会社に提出', 'b-wait'], '成立': ['成立', 'b-ok'] };
+  function stageBadge(s) { var x = STAGE[s] || [s || '-', 'b-gray']; return '<span class="badge ' + x[1] + '">' + esc(x[0]) + '</span>'; }
+  function who(c) { return c.corp ? c.name + '（被保険者 ' + c.insured + ' 様）' : c.name + ' 様'; }
+  function renderCus() {
+    Array.prototype.forEach.call($('cusScope').children, function (b) { b.setAttribute('aria-pressed', b.dataset.v === cus.scope); });
+    var list = D.customers.filter(function (c) { return cus.scope === 'all' || c.mine; });
+    if (!list.length) { $('cusList').innerHTML = '<li class="center">まだお客様がいません。</li>'; return; }
+    $('cusList').innerHTML = list.map(function (c) {
+      var lack = c.docs.filter(function (x) { return x.st !== '確認済み'; }).length;
+      var li = '<li><button type="button" class="hd" data-k="' + esc(c.key) + '"><div class="nm"><b>' + esc(who(c)) + '</b><span>' +
+        esc(c.app || '申込み前') + (c.applied ? '　' + esc(c.applied) : '') + (c.mine ? '' : '　担当 ' + esc(c.agentName)) + (lack ? '　足りない書類 ' + lack : '') + '</span></div>' + stageBadge(c.stage) + '</button>';
+      if (cus.open === c.key) {
+        li += '<dl class="kv"><dt>受付番号</dt><dd>' + esc(c.app || '-') + '</dd><dt>申込日</dt><dd>' + esc(c.applied || '-') + '</dd>' +
+          '<dt>進み具合</dt><dd>' + esc((STAGE[c.stage] || [c.stage])[0]) + (c.review ? '（' + esc(c.review) + '）' : '') + '</dd>' +
+          '<dt>サポート担当者</dt><dd>' + esc(c.agentName) + '（' + esc(c.agent) + '）</dd>' +
+          (c.next ? '<dt>次の決済日</dt><dd>' + esc(c.next) + '</dd>' : '') +
+          '<dt>書類</dt><dd>' + (c.docs.length ? c.docs.map(function (x) { return esc(x.label) + '：' + esc(x.st || 'まだ'); }).join('<br>') : 'そろっています') +
+          (c.mine && c.docs.length ? '<br><a href="#" class="go" data-app="' + esc(c.app) + '">書類を出す ›</a>' : '') + '</dd></dl>';
+      }
+      return li + '</li>';
+    }).join('');
+  }
+  $('cusScope').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { cus.scope = b.dataset.v; renderCus(); } });
+  $('cusList').addEventListener('click', function (e) {
+    var g = e.target.closest('.go');
+    if (g) { e.preventDefault(); openApp = g.dataset.app; tab('doc'); return; }
+    var b = e.target.closest('.hd');
+    if (b) { cus.open = cus.open === b.dataset.k ? '' : b.dataset.k; renderCus(); }
+  });
+
+  /* ---------- 書類 ---------- */
+  function docCustomers() { return (D ? D.customers : []).filter(function (c) { return c.mine && c.app && (c.docs.length || c.stage === '申込受付' || c.stage === 'BMI提出'); }); }
+  var ST = { '': ['まだ', 'b-ng'], '確認待ち': ['確認待ち', 'b-wait'], '確認済み': ['確認済み', 'b-ok'], '差し戻し': ['差し戻し', 'b-ng'] };
+  function renderDoc() {
+    var list = docCustomers();
+    if (openApp) list.sort(function (a, b) { return (b.app === openApp) - (a.app === openApp); });
+    if (!list.length) { $('docList').innerHTML = '<p class="center">出す書類はありません。</p>'; return; }
+    $('docList').innerHTML = list.map(function (c) {
+      var rows = c.docs.map(function (x, i) { return docRow(c, x, c.app + '|' + i); }).join('');
+      return '<div class="card" style="padding:12px" id="app_' + esc(c.app) + '"><b>' + esc(who(c)) + '</b><div class="muted">' + esc(c.app) + '　' + esc(c.applied) + '</div>' +
+        (rows || '<p class="muted">足りない書類はありません。</p>') +
+        docRow(c, { label: '', other: true, st: 'new' }, c.app + '|other') + '</div>';
+    }).join('');
+    if (openApp && $('app_' + openApp)) $('app_' + openApp).scrollIntoView({ block: 'start' });
+  }
+  function docRow(c, x, key) {
+    var st = x.st === 'new' ? null : (ST[x.st || ''] || [x.st, 'b-gray']);
+    var canSend = x.st === 'new' || !x.st || x.st === '差し戻し';
+    var p = picked[key] || [];
+    return '<div class="doc" data-key="' + esc(key) + '" data-app="' + esc(c.app) + '" data-label="' + esc(x.label) + '">' +
+      '<div class="top"><b>' + (x.st === 'new' ? 'ほかの書類を出す' : esc(x.label)) + '</b>' + (st ? '<span class="badge ' + st[1] + '">' + esc(st[0]) + '</span>' : '') + '</div>' +
+      (x.why && x.st !== 'new' ? '<div class="why">' + esc(x.why) + (x.note ? '　' + esc(x.note) : '') + (x.at ? '　（' + esc(x.at) + ' に提出）' : '') + '</div>' : '') +
+      (x.reason ? '<div class="reason">差し戻しの理由：' + esc(x.reason) + '</div>' : '') +
+      (canSend ? (x.st === 'new' ? '<div style="margin-top:6px"><input type="text" class="lb" placeholder="書類の名前（例：不備の連絡で頼まれた住所確認書類）"></div>' : '') +
+        '<div class="pick"><label class="btn">写真・PDFを選ぶ<input type="file" class="fi" accept="image/*,application/pdf" multiple hidden></label>' +
+        '<button type="button" class="btn main send"' + (p.length ? '' : ' disabled') + '>この書類を送る</button></div>' +
+        '<div class="thumbs">' + p.map(function (f) { return '<span>' + esc(f.name) + '</span>'; }).join('') + '</div><div class="msg"></div>' : '') +
+      '</div>';
+  }
+  function readFile(f) {
+    return new Promise(function (ok, ng) {
+      var r = new FileReader();
+      r.onerror = function () { ng(new Error('ファイルを読めませんでした')); };
+      if (f.type === 'application/pdf') {
+        r.onload = function () { ok({ name: f.name, type: f.type, b64: String(r.result).split(',')[1] }); };
+        r.readAsDataURL(f); return;
+      }
+      r.onload = function () {   // 写真は長い辺2000pxまでに縮めてJPEGに
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 2000 / Math.max(img.width, img.height));
+          var cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          ok({ name: f.name.replace(/\.\w+$/, '') + '.jpg', type: 'image/jpeg', b64: cv.toDataURL('image/jpeg', 0.85).split(',')[1] });
+        };
+        img.onerror = function () { ng(new Error('写真を読めませんでした（' + f.name + '）')); };
+        img.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+  }
+  $('docList').addEventListener('change', function (e) {
+    if (!e.target.classList.contains('fi')) return;
+    var box = e.target.closest('.doc'), key = box.dataset.key;
+    var files = Array.prototype.slice.call(e.target.files || []).slice(0, 6);
+    if (!files.length) return;
+    var bad = files.filter(function (f) { return !/^image\//.test(f.type) && f.type !== 'application/pdf'; });
+    if (bad.length) { box.querySelector('.msg').className = 'msg ng'; box.querySelector('.msg').textContent = '写真かPDFを選んでください。'; return; }
+    Promise.all(files.map(readFile)).then(function (list) {
+      picked[key] = list;
+      box.querySelector('.thumbs').innerHTML = list.map(function (f) { return '<span>' + esc(f.name) + '</span>'; }).join('');
+      box.querySelector('.send').disabled = false;
+      box.querySelector('.msg').textContent = '';
+    }).catch(function (err) { box.querySelector('.msg').className = 'msg ng'; box.querySelector('.msg').textContent = err.message; });
+  });
+  $('docList').addEventListener('click', function (e) {
+    var b = e.target.closest('.send');
+    if (!b) return;
+    var box = b.closest('.doc'), key = box.dataset.key, msg = box.querySelector('.msg');
+    var label = box.dataset.label || ((box.querySelector('.lb') || {}).value || '').trim();
+    if (!label) { msg.className = 'msg ng'; msg.textContent = '書類の名前を書いてください。'; return; }
+    b.disabled = true; msg.className = 'msg'; msg.textContent = '送っています…';
+    call('hjOrgUpload', [session, D.me, box.dataset.app, label, picked[key] || []]).then(function (r) {
+      if (!r.ok) { b.disabled = false; msg.className = 'msg ng'; msg.textContent = r.message; return; }
+      delete picked[key];
+      openApp = box.dataset.app;
+      render(r.data.data);
+      var t = document.querySelector('#app_' + openApp);
+      if (t) { var m = document.createElement('p'); m.className = 'msg ok'; m.textContent = '送りました（' + r.no + '）。事務局が確認します。'; t.insertBefore(m, t.children[2]); }
+    }).catch(function (err) { b.disabled = false; msg.className = 'msg ng'; msg.textContent = '送れませんでした。電波のよい所でもう一度お試しください。（' + err.message + '）'; });
+  });
+
+  /* ---------- タブ ---------- */
+  function tab(name) {
+    currentTab = name;
+    Array.prototype.forEach.call($('tabs').children, function (b) { b.setAttribute('aria-selected', b.dataset.tab === name); });
+    show(name + 'View');
+    if (name === 'cus') renderCus();
+    if (name === 'doc') renderDoc();
+    window.scrollTo(0, 0);
+    if (name === 'doc' && openApp && $('app_' + openApp)) $('app_' + openApp).scrollIntoView({ block: 'start' });
+  }
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { if (b.dataset.tab !== 'doc') openApp = ''; tab(b.dataset.tab); } });
+
+  /* ---------- はじめ ---------- */
+  function start() {
+    if (SAMPLE) { $('sampleBar').hidden = false; return call('hjOrgLogin', ['sample']).then(done); }
+    if (!LIFF_ID || !API) return fail('準備中です。もうしばらくお待ちください。');
+    liff.init({ liffId: LIFF_ID }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      var t = liff.getIDToken();
+      if (!t) return fail('LINEの確認ができませんでした。画面を閉じて、もう一度開いてください。');
+      return call('hjOrgLogin', [t, '']).then(done);
+    }).catch(function (e) { fail('開けませんでした。時間をおいて開き直してください。（' + e.message + '）'); });
+  }
+  function done(r) {
+    if (!r.ok) return fail(r.message);
+    session = r.token || '';
+    render(r.data);
+  }
+
+  /* ---------- 見本データ ---------- */
+  var S = null;
+  function sample(fn, args) {
+    if (!S) S = {
+      me: 'HJ-02-001', name: '見本 太郎', codes: ['HJ-02-001'], asOf: '2026/12/25 15:00',
+      agents: [{ code: 'HJ-02-001', name: '見本 太郎', parent: '', live: true }, { code: 'HJ-02-002', name: '見本 次郎', parent: 'HJ-02-001', live: true },
+        { code: 'HJ-02-003', name: '見本 三郎', parent: 'HJ-02-002', live: true }, { code: 'HJ-02-006', name: '見本 四郎', parent: 'HJ-02-001', live: false, state: '手続き中' }],
+      customers: [
+        { key: 'BC-0010', name: '山田 花子', corp: false, stage: '申込受付', review: '', app: 'BMA-0030', applied: '2026/12/24', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, next: '2027/01/27',
+          docs: [{ label: '⑤設計書（署名済み）', why: '後日ご提出', note: '', st: '' }, { label: '健康診断書', why: '医師に依頼', note: '', st: '確認待ち', at: '2026/12/25 10:12' },
+            { label: '住所確認書類', why: 'まだ', note: '', st: '差し戻し', reason: '住所が読めません。明るい所で撮り直してください。' }] },
+        { key: 'BC-0011', name: 'ABC株式会社', corp: true, insured: '鈴木 一郎', stage: 'BMI提出', review: 'BMI審査中', app: 'BMA-0031', applied: '2026/12/20', agent: 'HJ-02-001', agentName: '見本 太郎', mine: true, docs: [] },
+        { key: 'BC-0012', name: '佐藤 健', corp: false, stage: '成立', review: '承認', app: 'BMA-0025', applied: '2026/12/10', agent: 'HJ-02-002', agentName: '見本 次郎', mine: false, docs: [] },
+        { key: 'BC-0013', name: '高橋 美咲', corp: false, stage: '計画', review: '', app: '', applied: '', agent: 'HJ-02-003', agentName: '見本 三郎', mine: false, docs: [] }],
+    };
+    if (fn === 'hjOrgUpload') {
+      var c = S.customers.filter(function (x) { return x.app === args[2]; })[0];
+      var d = c.docs.filter(function (x) { return x.label === args[3]; })[0];
+      if (d) { d.st = '確認待ち'; d.reason = ''; d.at = '2026/12/25 15:30'; } else c.docs.push({ label: args[3], why: 'その他', st: '確認待ち', at: '2026/12/25 15:30', other: true });
+      return { ok: true, no: 'D-0001', data: { ok: true, data: S } };
+    }
+    return { ok: true, token: 'sample', data: S };
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
